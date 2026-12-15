@@ -8,7 +8,10 @@ Usage:
   python -u fetch_histdata.py 2025 MAJORS         # all 7 majors
   python -u fetch_histdata.py 2025 GBPUSD,USDJPY  # comma-separated list
 
-HistData times are EST without daylight saving (fixed UTC-5); converted to UTC here.
+Time zone: HistData documents its times as fixed EST (UTC-5), but the files follow EU daylight
+saving: UTC-5 in winter and UTC-4 from the last Sunday of March to the last Sunday of October
+(checked against Dukascopy for every month, 2020-2026). hist_to_utc() converts them to true UTC.
+Years before 2020 have not been checked.
 Past years come as one yearly file, the current year as monthly files.
 
 Output (UTC timestamps, gzip-compressed, merged into existing files, safe to re-run):
@@ -45,6 +48,12 @@ def log(*a):
     print(*a, flush=True)
 
 
+def hist_to_utc(t):
+    """HistData file time -> true UTC (naive). File time + 5h is London wall-clock time."""
+    london = (t + pd.Timedelta(hours=5)).dt.tz_localize("Europe/London", ambiguous=False, nonexistent="shift_forward")
+    return london.dt.tz_convert("UTC").dt.tz_localize(None)
+
+
 def fetch(year, month=None):
     """Download one yearly (month=None) or monthly zip; return 1-min DataFrame or None."""
     period = f"{year}" if month is None else f"{year}/{month}"
@@ -70,7 +79,7 @@ def fetch(year, month=None):
         txt = z.read(name).decode()
     df = pd.read_csv(io.StringIO(txt), sep=";", header=None,
                      names=["Datetime", "Open", "High", "Low", "Close", "Volume"])
-    df["Datetime"] = pd.to_datetime(df["Datetime"], format="%Y%m%d %H%M%S") + pd.Timedelta(hours=5)  # EST -> UTC
+    df["Datetime"] = hist_to_utc(pd.to_datetime(df["Datetime"], format="%Y%m%d %H%M%S"))
     log(f"  {label}: {len(df)} bars")
     return df.set_index("Datetime")
 
@@ -111,6 +120,8 @@ def save(m1):
 
 def main():
     global PAIR
+    if START_YEAR < 2020:
+        log("WARNING: HistData summer time is only checked from 2020 onward; check older years before using them")
     failed = []
     for PAIR in PAIRS:
         try:

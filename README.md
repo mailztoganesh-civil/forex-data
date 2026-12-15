@@ -21,6 +21,7 @@ Edit `PAIRS` in `fetch_forex.py`, e.g. `["EURUSD", "GBPUSD", "USDJPY"]`.
 
 - Yahoo FX prices are indicative quotes, not broker prices; volume is not available.
 - 1-min history only grows forward. For older 1-min data, use HistData.com or Dukascopy.
+- HistData files (`data/<PAIR>/1m_histdata/` and `data/<PAIR>/5m/`, except BTCUSD) are in true UTC since the Dec 2026 fix. Before it, bars from late March to late October were one hour late, so rerun any session-time backtest that used them.
 
 ## BTC backtest
 
